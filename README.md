@@ -19,7 +19,9 @@ What it does, in order:
 
 While harvesting, it also removes what would break or leak in a copied shape: shadows, picture bullets, picture fills and pictures (replaced by light grey placeholders, because copied shapes lose their image relationships), Office default colors, and the original text (replaced by length-based labels such as `Label` or `One line of body text`).
 
-Unlike tools that only strip slides and keep masters and layouts (for example the `extract-template` skill in pptx-skills), this one also moves the design to a new slide size and keeps the body shapes as a palette.
+Tools that build a template by deleting the slides keep only the masters and layouts (for example the [`extract-template` skill in pptx-skills](https://github.com/jiandong01/pptx-skills)). This one also keeps the body shapes as a palette and moves the design to a new slide size.
+
+Terms used below: *chrome* is the fixed decoration on layouts and the master; a *full-bleed* shape spans the whole slide width; to *harvest* is to copy shapes out of a slide before it is deleted; an *EMU* is PowerPoint's length unit, 914400 EMU = 1 inch.
 
 ## Install
 
@@ -35,15 +37,14 @@ The dependencies are python-pptx, lxml and Pillow.
 
 ## Quick start
 
-The `examples` folder builds a synthetic 4:3 deck and extracts a 16:9 template from it:
+All commands are run from the repository folder. The example builds a synthetic 4:3 deck and extracts a 16:9 template from it:
 
 ```bash
-cd examples
-python make_sample_deck.py
-python ../scripts/deck_form_extract.py sample_profile.json --sample
+python examples/make_sample_deck.py
+python scripts/deck_form_extract.py examples/sample_profile.json --sample
 ```
 
-Expected output ends with:
+The first command writes `examples/sample_4x3.pptx`. The second reads `examples/sample_profile.json` (whose paths are relative to the profile) and writes two files into `examples/out/`. `--sample` asks for the second file. Expected output ends with:
 
 ```
 Saved sample_template.pptx (0.0 MB, slides 3)
@@ -52,45 +53,59 @@ Saved sample_template_sample.pptx (15 slides)
 PASS all six checks - slide size, shape size, right edge, theme, text removal, document properties
 ```
 
-`out/sample_template.pptx` holds the layouts and three palette slides. `out/sample_template_sample.pptx` adds one slide per layout so you can see each layout at a glance. Open both in PowerPoint and look at every slide (see [Limitations](#limitations)).
+(`0.0 MB` is the file size rounded to one decimal; the example is a few kilobytes.)
 
-For your own deck:
+- `examples/out/sample_template.pptx` holds the layouts and three palette slides.
+- `examples/out/sample_template_sample.pptx` adds one slide per layout so you can see each layout at a glance.
+
+Open both in PowerPoint and look at every slide (see [Limitations](#limitations)).
+
+For your own deck, measure it first:
 
 ```bash
 python scripts/survey_deck.py your_deck.pptx --clusters --profile draft.json
 ```
 
-`survey_deck.py` measures the deck (size, layouts, theme colors and fonts, colors and font sizes in use, shape types, tables, groups, pictures, effects, layout backgrounds) and writes a draft profile with candidate boxes for the `harvest` list. The candidates come from spatial clustering and are only a starting point: decide yourself which groups of shapes are worth keeping (repeated at least twice, or structurally reusable such as tables, process rows, comparisons, timelines), and check each box contains exactly the shapes you want. Then run:
+`survey_deck.py` prints what it measured (size, layouts, theme colors and fonts, colors and font sizes in use, shape types, tables, groups, pictures, effects, layout backgrounds). `--clusters` also lists groups of nearby shapes as candidate boxes, and `--profile` writes all of it as a draft profile.
+
+Before running the engine, edit the draft:
+
+- Replace every `TODO` (Office default colors found in the deck, and swatch labels) with a color or label of your own.
+- Set `fonts` to the fonts you want; the draft copies the deck's theme fonts, and Office defaults such as Calibri fail the engine's theme check.
+- Fill `theme`, `layout_text` and `forbidden_strings`; see [Profile](#profile).
+- Decide which candidate boxes to keep in `harvest`. They come from spatial clustering and are only a starting point. Keep groups that repeat at least twice or are structurally reusable (tables, process rows, comparisons, timelines), and check that each box contains exactly the shapes you want.
+
+Then run:
 
 ```bash
 python scripts/deck_form_extract.py draft.json --sample
 ```
 
-The source deck is only read; the engine copies it to `out` first.
+The source deck is only read: the engine copies it to the path in the profile's `out` key and works on the copy. The draft puts that copy next to the source as `<name>_template.pptx`.
 
 ## Profile
 
-The profile is a JSON file. Paths are relative to the profile.
+The profile is a JSON file. Paths are relative to the profile. Only `source` and `out` are required; every other key is optional. Colors are six hex digits without `#` (`"1F2A44"`). `examples/sample_profile.json` uses every key.
 
 | Key | Meaning |
 |---|---|
-| `source`, `out` | Source deck and output template |
-| `target` | New slide size `[cx, cy]` in EMU. Standard widescreen 13.333 x 7.5 in is `[12192000, 6858000]` (the default) |
+| `source`, `out` | Source deck (read only) and output template. Required |
+| `target` | New slide size `[cx, cy]` in EMU. Standard widescreen 13.333 x 7.5 in is `[12192000, 6858000]` (the default). To keep the original size, give the source size here (4:3 is `[9144000, 6858000]`); `survey_deck.py` prints it |
 | `title_names` | Names of title placeholder shapes, which are stretched with the page (default `["Title 1"]`) |
 | `blank_layout` | Name of the empty layout used for palette slides and custom layouts (default: the last layout) |
 | `custom_layouts` | Python file exporting `LAYOUTS = [("Name", builder), ...]`; see `examples/sample_layouts.py` |
 | `fonts` | `{"major": ..., "minor": ...}` written into the theme font scheme |
 | `theme` | Theme color slots, for example `{"dk2": "1F2A44", "accent1": ...}` |
 | `office_remap` | Office default hex color to your color, applied to layouts, master, every theme part and harvested shapes |
-| `layout_text` | `{shape name: token text}` for layout text that must not survive |
+| `layout_text` | `{shape name: token text}` for layout text that must not survive. Shape names are shown in PowerPoint's Selection Pane with the layout open in Slide Master view |
 | `background_keep_px` | `[w, h]`: keep this top-left pixel region of background pictures unchanged (for angled corner art) |
 | `forbidden_strings` | Source strings that the self-check must not find in the master, layouts or theme |
 | `banned_colors` | Hex colors that must not appear in the master, layouts or theme (default none) |
 | `labels` | Replacement text by length: `{"short": ..., "medium": ..., "long": ...}` for up to 6, 7 to 15, and 16 or more characters. Defaults `Label`, `One-line subtitle`, `One line of body text` |
-| `swatches`, `type_ladder` | Material for the color token and type scale page: `[["hex", "label"], ...]` and font sizes in pt |
-| `harvest` | `[["part name", slide number, [x0, y0, x1, y1]], ...]`: box in inches on the source slide. Top-level shapes lying completely inside the box are taken |
+| `swatches`, `type_ladder` | Material for the color token and type scale page: `[["hex", "label"], ...]` and a list of font sizes in pt such as `[28, 20, 14, 11]` |
+| `harvest` | `[["part name", slide number, [x0, y0, x1, y1]], ...]`: slide numbers start at 1; the box is left, top, right, bottom in inches on the source slide. Top-level shapes lying completely inside the box are taken |
 
-Text that is only a symbol is kept as is: one or two capital letters, one or two digits, or a single Hangul syllable (badges such as `A`, `01`).
+When harvested shapes are relabelled, text that is only a symbol is kept as is: one or two capital letters, one or two digits, or a single Hangul syllable (badges such as `A`, `01`). Layout text is changed only through `layout_text`.
 
 ## How the width change works
 
@@ -107,7 +122,7 @@ Layout chrome and body shapes follow different rules, because they are built dif
 
 **Harvested body shapes were laid out relative to each other**, so a group is scaled as a whole: every x coordinate is multiplied by the width ratio. Only shapes that still look right when stretched get wider: `rect`, `roundRect`, `parallelogram`, `trapezoid`, `homePlate`, `round2SameRect`, `round2DiagRect`, `frame`, `chevron`, `bracketPair`, and tables. Everything else (circles, triangles, stars, braces, free-form shapes, groups, picture placeholders) keeps its size and only moves its centre, because a stretched circle is an ellipse and no longer the original design. A table's real width is the sum of its column widths (`gridCol`), so those are scaled too.
 
-Vertical coordinates are not changed. That is lossless when the height stays the same, as it does from 4:3 (10 x 7.5 in) to standard widescreen (13.333 x 7.5 in). If the height changes, the engine prints a warning and leaves the vertical layout to you.
+Vertical coordinates are not changed. When the height stays the same, as it does from 4:3 (10 x 7.5 in) to standard widescreen (13.333 x 7.5 in), every shape keeps its vertical position; text in widened shapes can still wrap differently, so look at the result. If the height changes, the engine prints a warning and leaves the vertical layout to you.
 
 ## Self-test
 
@@ -127,17 +142,22 @@ python scripts/deck_form_extract.py --docprops a.pptx b.pptx    # reset properti
 
 ## Limitations
 
-These all fail silently, without an error message:
+Found only by looking (no error, no warning):
 
-- **Look at every slide after extraction.** Overlaps, clipping and broken spacing cannot be found by checking the XML; render the deck (PowerPoint export, or LibreOffice to PDF) and look.
+- **Look at every slide after extraction.** Overlaps, clipping, changed text wrapping and broken spacing cannot be found by checking the XML; render the deck (PowerPoint export, or LibreOffice to PDF) and look.
 - **Text baked into background pictures stays.** A cover whose title is part of the background image cannot be cleaned; redraw it with a `custom_layouts` hook.
-- **Copied shapes lose their relationships.** Picture bullets, picture fills and pictures are replaced on harvest; if any relationship reference survived (the engine warns), PowerPoint refuses to export that slide with `Illegal value`.
-- **Duplicate shape ids** also make PowerPoint reject a slide; the engine renumbers ids on every slide it builds.
 - **Theme effect styles are not removed.** Shapes that reference a theme effect style (`a:effectRef`) can still show a soft shadow in some renderers; only explicit shadows are removed.
-- **Height changes are not handled** (see above).
-- **PDF input is not supported.** A PDF converted to PPTX has no layouts or masters, mostly free-form shapes, no tables and no shape names, so there is nothing for the rules above to act on; at most colors and fonts can be read from it.
+- **Palette slides are not searched** by `forbidden_strings` and `banned_colors`, which check the master, layouts and theme only. Harvested text is replaced by labels, but a harvested shape keeps its own colors.
 - **Document properties live outside the slides.** The engine resets them on what it saves; decks you save later with other scripts need `--docprops` again.
-- `forbidden_strings` and `banned_colors` are checked in the master, layouts and theme. Harvested palette text is replaced by labels, so it is not searched separately.
+
+Reported, or refused by PowerPoint:
+
+- **Copied shapes lose their relationships.** Picture bullets, picture fills and pictures are replaced on harvest. If a relationship reference still survives, the engine prints a warning, and PowerPoint refuses to export that slide with `Illegal value`. (Duplicate shape ids cause the same refusal; the engine renumbers ids on every slide it builds.)
+- **Height changes are not handled**: the engine prints a warning (see above).
+
+Not supported:
+
+- **PDF input.** A PDF converted to PPTX has no layouts or masters, mostly free-form shapes, no tables and no shape names, so there is nothing for the rules above to act on; at most colors and fonts can be read from it.
 
 ## License
 
