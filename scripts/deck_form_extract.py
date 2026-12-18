@@ -847,6 +847,11 @@ def _load_hook(prof: Profile):
 
 
 def main() -> int:
+    if sys.argv[1:2] and sys.argv[1] in (
+        "faithful-extract", "faithful-aspect", "faithful-check", "faithful-report"
+    ):
+        from faithful_profile import dispatch
+        return dispatch(sys.argv[1:], Profile, reset_docprops, docprops_residue, drop_all_slides)
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("profile", nargs="?")
     ap.add_argument("--sample", action="store_true", help="also create a sample deck covering each layout")
