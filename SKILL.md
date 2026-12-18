@@ -31,7 +31,15 @@ The design lives in two places. Layouts and the master hold the chrome and survi
 
 Decks saved later by other scripts need `python scripts/deck_form_extract.py --docprops <file>` again: document properties are off-screen, so steps 1 to 3 cannot see them.
 
-## 4. Not covered
+## 4. Rebuild against a PDF reference
 
-- PDF input: a converted PDF has no layouts, mostly free-form shapes and no shape names. Read colors and fonts from it at most.
+For an editable PPTX with a matching PDF, follow the
+[faithful workflow](README.md#source-faithful-rebuild-faithful) and
+[profile reference](docs/faithful_profile.md). Run `faithful-extract`, `faithful-aspect`,
+`faithful-check` and `faithful-report` in sequence. The visual check uses a 960 × 540 canvas and
+requires LibreOffice for a fresh render.
+
+## 5. Not covered
+
+- PDF-only recovery of a PowerPoint master, photos, editable text from outlines or table semantics.
 - Height changes: vertical coordinates are not adjusted; the engine warns.

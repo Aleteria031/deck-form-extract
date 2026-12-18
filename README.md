@@ -49,7 +49,9 @@ cd deck-form-extract
 python -m pip install -r requirements.txt
 ```
 
-The dependencies are python-pptx, lxml and Pillow.
+The Python dependencies are python-pptx, lxml, Pillow, PyMuPDF and NumPy.
+Install **LibreOffice with Impress** separately for the faithful example, fresh renders and full self-test.
+Put `soffice` on PATH. On Windows the tools also check the standard LibreOffice installation under Program Files.
 
 ## Quick start
 
@@ -140,13 +142,70 @@ Layout chrome and body shapes follow different rules, because they are built dif
 
 Vertical coordinates are not changed. When the height stays the same, as it does from 4:3 (10 x 7.5 in) to standard widescreen (13.333 x 7.5 in), every shape keeps its vertical position; text in widened shapes can still wrap differently, so look at the result. If the height changes, the engine prints a warning and leaves the vertical layout to you.
 
+## Source-faithful rebuild (faithful)
+
+Use this workflow when you have a PPTX and a reference PDF and want to preserve the original proportions
+and stacking order on a widescreen slide. It copies supported PDF paths into editable PowerPoint shapes,
+corrects aspect ratios and compares the result with the source page. A prepared PPTX can supply editable
+text and tables.
+
+Run the [synthetic example](examples/faithful/make_synthetic.py) from the repository root with a fresh
+output directory. It creates both inputs, fills in their hashes in a copy of the
+[profile](examples/faithful/profile.json), runs all four commands and checks three deliberate edits.
+
+```bash
+python -X utf8 examples/faithful/make_synthetic.py examples/out/faithful
+```
+
+Open `examples/out/faithful/normal.pptx` for the editable result and `report.md` in the same directory for the normal check. The example exits 0 when the control passes and all three defects are caught. Its top-level `result.json` records the individual results.
+
+| Reference PDF (4:3) | Rebuild (16:9) | Reversed overlap (rejected) |
+|---|---|---|
+| ![Orange rectangle in front of blue in the reference](docs/images/faithful_source.png) | ![Centered shapes with the original overlap and a round green circle](docs/images/faithful_rebuilt.png) | ![Blue rectangle now covers the orange one](docs/images/faithful_order.png) |
+
+| Single edit | Check that catches it | Check exit code |
+|---|---|---|
+| None | All four checks pass | 0 |
+| Widen the frame stroke from 1 to 10 pt | Visual score falls below the baseline | 1 |
+| Reverse the two overlapping rectangles | Stacking order and visual score | 1 |
+| Widen the circle by 15% | Aspect ratio and visual score | 1 |
+
+To run each command yourself, use the inputs and baseline from that example. These commands write a second set of files, so they can run immediately after the example. Choose new output names for subsequent runs.
+
+```bash
+cd examples/out/faithful
+python ../../../scripts/deck_form_extract.py faithful-extract profile.json --out rebuilt.pptx --manifest map.json
+python ../../../scripts/deck_form_extract.py faithful-aspect profile.json --deck rebuilt.pptx --manifest map.json --out fixed.pptx --log ratios.json
+python ../../../scripts/deck_form_extract.py faithful-check profile.json --deck fixed.pptx --out checks --axes score,aspect,shape,type --baseline baseline
+python ../../../scripts/deck_form_extract.py faithful-report --result checks/result.json --out checks.md --json checks.json
+cd ../../..
+```
+
+1. `faithful-extract` maps source paths to PowerPoint shape IDs in the manifest.
+2. `faithful-aspect` uses that map to correct eligible shapes and logs the changes.
+3. `faithful-check` compares visual similarity, proportions, shape order and effects, and text size and weight. Omit `--baseline` on the first run. A check exits 1 on a failed comparison and 2 on invalid input or an execution error.
+4. `faithful-report` verifies the linked check files and summarizes them in Markdown and optional JSON.
+
+In the [faithful profile](docs/faithful_profile.md), set `source` and `out` at the root.
+Under `faithful`, set `version` to 1, point `pdf` to the reference and map slide numbers to PDF pages in `pages`.
+Choose `content` (`blank` or `prepared`), exclude regions with `masks`, and tune `aspect`, `layouts`,
+`colors`, text `roles` and `thresholds` as needed.
+
+The visual metric uses a fixed **960 × 540** canvas. PDF paths cannot recover a slide master, photos,
+table structure or editable text from outlined letters. Outlines can appear as ordinary shapes. Supply
+content in the PPTX and inspect the rendered slides, especially near clipping paths and blended fills.
+
 ## Self-test
 
 ```bash
 python tests/selftest.py
 ```
 
-Expected: the last line is `SELFTEST cases=25 failed=0` and the exit code is 0. The test builds the synthetic deck in a temporary folder, runs the engine and checks the result: slide size; the full-bleed band, right-anchored badge, left-anchored mark and title width; the widened background and replaced footer; the custom layout; every harvested part on the palette; circles still round; table columns widened; source text replaced by labels and absent from every part of the file; no pictures, picture bullets, picture fills, shadows, broken relationship ids or duplicate shape ids on palette slides; Office default colors remapped; document properties reset; the engine's own checks (`--selftest`, `--docprops-selftest`); a banned color making `--selftest` fail; custom labels; and the source deck left unchanged.
+The last line should read `SELFTEST cases=37 failed=0` with exit code 0. The first 25 cases cover the
+original template workflow, including geometry, harvested shapes, text replacement, Office colors,
+custom labels, document properties and source preservation. The remaining cases cover the four faithful
+commands, profile validation, the normal control, three defects, renderer cleanup and the report.
+Missing LibreOffice makes the rendering cases fail with an explanation.
 
 The engine's own checks can be run on any output:
 
@@ -173,7 +232,9 @@ Reported, or refused by PowerPoint:
 
 Not supported:
 
-- **PDF input.** A PDF converted to PPTX has no layouts or masters, mostly free-form shapes, no tables and no shape names, so there is nothing for the rules above to act on; at most colors and fonts can be read from it.
+- **PDF-only template extraction.** The palette workflow needs native PowerPoint layouts and shape
+  names. The faithful workflow uses a PDF as a visual reference alongside a PPTX. It cannot infer master
+  slides, original photos, table semantics or the wording of outlined text.
 
 ## Support scope
 
