@@ -60,6 +60,22 @@ PASS all six checks - slide size, shape size, right edge, theme, text removal, d
 
 Open both in PowerPoint and look at every slide (see [Limitations](#limitations)).
 
+## Example
+
+Rendered with LibreOffice from the synthetic example above (no real deck is involved).
+
+Before: a 4:3 content slide from `examples/sample_4x3.pptx`.
+
+![4:3 source slide with a chip and three cards](docs/images/before_4x3.png)
+
+After: a 16:9 layout from `sample_template_sample.pptx`. The top band is now full width and the corner badge moved to the new right edge.
+
+![16:9 layout with a full-width band and the badge on the right edge](docs/images/after_layout_16x9.png)
+
+After: the first palette slide of `sample_template.pptx`. The same chip and cards were harvested, widened, and relabelled; the numbered circles kept their round shape.
+
+![16:9 palette slide with the widened cards and round numbered circles](docs/images/after_palette_16x9.png)
+
 For your own deck, measure it first:
 
 ```bash
@@ -158,6 +174,10 @@ Reported, or refused by PowerPoint:
 Not supported:
 
 - **PDF input.** A PDF converted to PPTX has no layouts or masters, mostly free-form shapes, no tables and no shape names, so there is nothing for the rules above to act on; at most colors and fonts can be read from it.
+
+## Support scope
+
+This tool is provided as is, without warranty (see [LICENSE](LICENSE)). Real decks vary widely, and problems with an individual real-world deck are not handled one by one. Issues are accepted only when they include a synthetic deck that reproduces the problem (for example one built with python-pptx, like `examples/make_sample_deck.py`), together with the profile and the command used; please do not attach real or confidential decks.
 
 ## License
 
