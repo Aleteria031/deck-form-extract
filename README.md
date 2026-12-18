@@ -23,6 +23,22 @@ Tools that build a template by deleting the slides keep only the masters and lay
 
 Terms used below: *chrome* is the fixed decoration on layouts and the master; a *full-bleed* shape spans the whole slide width; to *harvest* is to copy shapes out of a slide before it is deleted; an *EMU* is PowerPoint's length unit, 914400 EMU = 1 inch.
 
+## Example
+
+Rendered with LibreOffice from the synthetic example deck built in [Quick start](#quick-start) (no real deck is involved).
+
+Before: a 4:3 content slide from `examples/sample_4x3.pptx`.
+
+![4:3 source slide with a top band, a chip, three cards, and a corner badge](docs/images/before_4x3.png)
+
+After: a 16:9 layout from `sample_template_sample.pptx`. The top band is now full width and the corner badge moved to the new right edge.
+
+![16:9 layout with a full-width band and the badge on the right edge](docs/images/after_layout_16x9.png)
+
+After: the first palette slide of `sample_template.pptx`. The same chip and cards were harvested, widened, and relabelled; the numbered circles (from another source slide) kept their round shape.
+
+![16:9 palette slide with the widened cards and round numbered circles](docs/images/after_palette_16x9.png)
+
 ## Install
 
 Python 3.11 or later (tested on 3.11 and 3.14, Windows and Linux).
@@ -59,22 +75,6 @@ PASS all six checks - slide size, shape size, right edge, theme, text removal, d
 - `examples/out/sample_template_sample.pptx` adds one slide per layout so you can see each layout at a glance.
 
 Open both in PowerPoint and look at every slide (see [Limitations](#limitations)).
-
-## Example
-
-Rendered with LibreOffice from the synthetic example above (no real deck is involved).
-
-Before: a 4:3 content slide from `examples/sample_4x3.pptx`.
-
-![4:3 source slide with a chip and three cards](docs/images/before_4x3.png)
-
-After: a 16:9 layout from `sample_template_sample.pptx`. The top band is now full width and the corner badge moved to the new right edge.
-
-![16:9 layout with a full-width band and the badge on the right edge](docs/images/after_layout_16x9.png)
-
-After: the first palette slide of `sample_template.pptx`. The same chip and cards were harvested, widened, and relabelled; the numbered circles kept their round shape.
-
-![16:9 palette slide with the widened cards and round numbered circles](docs/images/after_palette_16x9.png)
 
 For your own deck, measure it first:
 
@@ -177,7 +177,7 @@ Not supported:
 
 ## Support scope
 
-This tool is provided as is, without warranty (see [LICENSE](LICENSE)). Real decks vary widely, and problems with an individual real-world deck are not handled one by one. Issues are accepted only when they include a synthetic deck that reproduces the problem (for example one built with python-pptx, like `examples/make_sample_deck.py`), together with the profile and the command used; please do not attach real or confidential decks.
+This tool is provided as is, without warranty (see [LICENSE](LICENSE)). Real decks vary widely, so problems with individual real-world decks are not debugged or supported. Issues are accepted only when they include a synthetic deck that reproduces the problem (for example, built with python-pptx like `examples/make_sample_deck.py`), the profile, and the command used. Do not attach real or confidential decks.
 
 ## License
 
