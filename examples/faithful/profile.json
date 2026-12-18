@@ -1,0 +1,15 @@
+{
+  "name": "synthetic",
+  "source": "prepared.pptx",
+  "out": "vector.pptx",
+  "target": [12192000, 6858000],
+  "faithful": {
+    "version": 1,
+    "kind": "example",
+    "pdf": "reference.pdf",
+    "content": "prepared",
+    "pages": [{"slide": 1, "page": 1}],
+    "aspect": {"tolerance": 0.03},
+    "thresholds": {"shape_order": "overlap", "order_min": 1}
+  }
+}

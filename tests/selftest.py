@@ -108,6 +108,48 @@ def main() -> int:
         shutil.rmtree(tmp, ignore_errors=True)
 
 
+def faithful_cases(tmp: Path) -> None:
+    for i, verb in enumerate(("extract", "aspect", "check", "report"), 26):
+        command = "faithful-" + verb
+        result = run(command, "--help")
+        check(f"C{i} {command} --help", result.returncode == 0 and command in result.stdout,
+              result.stderr[-300:])
+
+    example = EXAMPLES / "faithful"
+    out = tmp / "faithful"
+    result = subprocess.run([sys.executable, str(example / "make_synthetic.py"), str(out)],
+                            capture_output=True, text=True, encoding="utf-8", errors="replace")
+    messages = (result.stderr.strip() or result.stdout.strip()).splitlines()
+    detail = messages[-1] if messages else f"Example exited {result.returncode}"
+    manifest = out / "manifest.json"
+    check("C30 Valid faithful profile produces a vector deck and manifest",
+          manifest.is_file() and (out / "vector.pptx").is_file(), detail)
+
+    profile = json.loads((example / "profile.json").read_text(encoding="utf-8"))
+    profile["faithful"]["unknown_option"] = True
+    bad = tmp / "invalid.json"
+    bad.write_text(json.dumps(profile), encoding="utf-8")
+    rejected = run("faithful-extract", bad, "--manifest", tmp / "invalid-map.json")
+    check("C31 Unknown faithful key is rejected", rejected.returncode == 2
+          and "Unknown ['unknown_option']" in rejected.stderr, rejected.stderr[-300:])
+
+    path = out / "result.json"
+    data = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
+    for i, (name, axis) in enumerate((("normal", None), ("stroke", "score"),
+                                      ("order", "shape"), ("aspect", "aspect")), 32):
+        row = data.get("cases", {}).get(name, {})
+        failed = row.get("failed_axes", [])
+        expected = axis in failed if axis else not failed
+        check(f"C{i} Synthetic {name} (expected {axis or 'pass'})",
+              row.get("rc") == int(axis is not None) and expected and row.get("as_expected"),
+              str(row.get("reasons", detail)))
+    check("C36 Example completes with no renderer side files",
+          result.returncode == 0 and data.get("passed") and not list(out.rglob("dep-*.d")), detail)
+    report = out / "report.md"
+    check("C37 Faithful report confirms the normal control",
+          report.is_file() and "Overall PASS" in report.read_text(encoding="utf-8"), detail)
+
+
 def cases(tmp: Path) -> int:
     profile = make_case(tmp / "main")
     src = tmp / "main" / "sample_4x3.pptx"
@@ -230,6 +272,7 @@ def cases(tmp: Path) -> int:
           and not words & {"Label", "One-line subtitle", "One line of body text"})
 
     check("C25 Source deck is left unchanged", xml_parts(src) == src_parts)
+    faithful_cases(tmp)
     return summary()
 
 
