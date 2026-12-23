@@ -20,6 +20,7 @@ import pymupdf  # noqa: E402
 from PIL import Image  # noqa: E402
 from pptx import Presentation  # noqa: E402
 from pptx.dml.color import RGBColor  # noqa: E402
+from pptx.enum.text import PP_ALIGN  # noqa: E402
 from pptx.oxml.ns import qn  # noqa: E402
 from pptx.util import Inches, Pt  # noqa: E402
 
@@ -151,11 +152,12 @@ def layout_cases(tmp):
     def rule(s, y):
         s.shapes.add_connector(1, Inches(.5), Inches(y), Inches(6), Inches(y))
 
-    def group(s):
+    def group(s, at=14, wide=3):
         o, g = text(s, 1, 1), s.shapes.add_group_shape()
+        o.text_frame.paragraphs[0].alignment = PP_ALIGN.RIGHT if wide > 3 else PP_ALIGN.LEFT
         g.shapes._spTree.append(o._element)
         x = g._element.grpSpPr.get_or_add_xfrm()
-        for tag, a, b, u, v in (("a:off", "x", "y", 14, 1), ("a:chOff", "x", "y", 1, 1), ("a:ext", "cx", "cy", 3, 1), ("a:chExt", "cx", "cy", 3, 1)):
+        for tag, a, b, u, v in (("a:off", "x", "y", at, 1), ("a:chOff", "x", "y", 1, 1), ("a:ext", "cx", "cy", wide, 1), ("a:chExt", "cx", "cy", 3, 1)):
             e = x.find(qn(tag))
             if e is None:
                 e = x.makeelement(qn(tag), {})
@@ -169,6 +171,7 @@ def layout_cases(tmp):
              ("Overlapping texts are caught", 1, "text overlap", lambda s: (text(s, 1, 1), text(s, 1.2, 1.1))),
              ("Text outside the slide is caught", 1, "outside slide", lambda s: text(s, 14, 1)),
              ("Text outside the slide inside a group is caught", 1, "outside slide", group),
+             ("Text pushed outside by an enlarged group is caught", 1, "outside slide", lambda s: group(s, 8, 12)),
              ("A line through text is caught", 1, "line crosses text", lambda s: (text(s, 1, 1), rule(s, 1.25))),
              ("A line behind a filled box passes", 0, "", lambda s: (rule(s, 1.25), text(s, 1, 1, fill=True))),
              ("Text without its own size is reported as not measured", 0, "1 texts were not measured", lambda s: text(s, 1, 1, size=None))]
