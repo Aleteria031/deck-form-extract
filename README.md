@@ -315,7 +315,7 @@ Missing LibreOffice makes the rendering cases fail with an explanation.
 The table, parts and deck check tools have their own tests:
 
 ```bash
-python tests/selftest_tools.py        # no PowerPoint or LibreOffice needed, ends with SELFTEST cases=51 failed=0
+python tests/selftest_tools.py        # no PowerPoint or LibreOffice needed, ends with SELFTEST cases=52 failed=0
 python tests/selftest_powerpoint.py   # Windows with PowerPoint and Excel, ends with SELFTEST cases=7 failed=0
 ```
 

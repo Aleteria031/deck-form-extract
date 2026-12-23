@@ -308,6 +308,8 @@ def main(argv=None):
         prs, record = convert(doc, pages, style)
     if not record:
         return 1
+    info = prs.core_properties  # python-pptx's default template carries its author's name
+    info.title, info.author, info.last_modified_by = "", "", ""
     buf = io.BytesIO()
     prs.save(buf)
     with open(a.out, "xb") as f:

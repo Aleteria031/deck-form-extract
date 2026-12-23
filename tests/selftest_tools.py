@@ -63,6 +63,8 @@ def table_cases(tmp):
     near = max(abs(a-255*b) for a, b in zip(head.fill.fore_color.rgb, (.07, .29, .31)))
     ok("Header fill and text color are kept", near < 2 and str(head.text_frame.paragraphs[0].runs[0].font.color.rgb) == "FFFFFF",
        head.fill.fore_color.rgb)
+    info = Presentation(out).core_properties
+    ok("The new file carries no author or title", (info.title, info.author, info.last_modified_by) == ("", "", ""))
     ok("Existing output is not overwritten", cli("pdf_tables.py", src, "--pages", "1", "--out", out).returncode == 2)
     ok("A missing page is an input error", cli("pdf_tables.py", src, "--pages", "9", "--out", tmp/"x.pptx").returncode == 2)
 
