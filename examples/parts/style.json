@@ -1,0 +1,16 @@
+{
+  "colors": {
+    "primary": "1F6F78",
+    "primary_dark": "134A50",
+    "secondary": "3D5A80",
+    "text": "22282B",
+    "muted": "6B7075",
+    "line": "BDC4C8",
+    "surface": "F2F5F6",
+    "white": "FFFFFF",
+    "highlight_on_dark": "F2D492"
+  },
+  "fonts": {"latin": "Arial", "east_asian": "Arial"},
+  "font_files": {"regular": null, "bold": null},
+  "language": "en-US"
+}
