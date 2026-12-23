@@ -113,6 +113,12 @@ def text_cases(tmp, src, out, where):
     ok("An unreadable character is caught", res.returncode == 1 and "U+FFFD" in res.stdout, res.stdout)
     res = broken("swap.pptx", lambda t: t[::-1])
     ok("Reordered characters give a note, not a defect", res.returncode == 0 and "split or changed" in res.stdout, res.stdout)
+    prs = Presentation(out)
+    tree = prs.slides[0].shapes._spTree
+    tree.append(copy.deepcopy(tree[-1]))
+    prs.save(tmp/"twice.pptx")
+    res = run(tmp/"twice.pptx", "--map", where)
+    ok("A table placed twice is caught", res.returncode == 1 and "slide 1 extra characters" in res.stdout, res.stdout)
     ok("A PPTX source works too", cli("deck_check.py", "text", "--source", out, "--deck", out).returncode == 0)
     ok("A PPTX source catches a lost digit", cli("deck_check.py", "text", "--source", out, "--deck", tmp/"lost.pptx").returncode == 1)
     with pymupdf.open() as doc:

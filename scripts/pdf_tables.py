@@ -176,6 +176,8 @@ def find(page):
     for clip in [None, *outside(page.rect, [pdf.Rect(t.bbox) for t in ruled])]:
         group = ruled if clip is None else page.find_tables(clip=clip, strategy="text", min_words_vertical=2).tables
         for t in group:
+            if clip is not None and (pdf.Rect(t.bbox) & (clip+(-3, -3, 3, 3))) != pdf.Rect(t.bbox):
+                continue  # PyMuPDF 2.x returns tables from outside the clip
             try:
                 table = read_table(t, lines, words, clip is not None)
             except ValueError as e:

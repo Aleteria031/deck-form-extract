@@ -104,8 +104,11 @@ def unreadable(units):
                    if c == "\ufffd" or unicodedata.category(c) == "Co" or unicodedata.category(c) == "Cc" and c not in "\n\r\t\v")
 
 
-def compare_text(source, deck, ignore=""):
-    """source and deck are [(label, [text, ...]), ...]. Pairs are compared one to one when the counts match."""
+def compare_text(source, deck, ignore="", exact=False):
+    """source and deck are [(label, [text, ...]), ...]. Pairs are compared one to one when the counts match.
+
+    With exact, characters that are only in the deck are a defect too, for example a table placed twice.
+    """
     if len(source) != len(deck):
         print(f"note: {len(source)} source pages and {len(deck)} slides, compared as one pool. Use --pages and --slides to pair them")
         source = [("all pages", [t for _, u in source for t in u])]
@@ -127,7 +130,9 @@ def compare_text(source, deck, ignore=""):
         elif words:
             print(f"note: {b} has all characters of {a}, but these words are split or changed: {', '.join(words[:8])}")
         extra = sum((have-want).values())
-        if extra:
+        if extra and exact:
+            bad.append((b, "extra characters", f"{extra} that are not in the tables of {a}"))
+        elif extra:
             print(f"note: {b} has {extra} characters that are not in {a}")
     return judged, bad
 
@@ -146,7 +151,7 @@ def run_text(a):
             raise ValueError("the map holds no table")
         pages, slides = list(where), list(where.values())
     source = pdf_text(a.source, pages, boxes) if is_pdf else deck_text(a.source, pages, "source slide")
-    judged, bad = compare_text(source, deck_text(a.deck, slides), a.ignore)
+    judged, bad = compare_text(source, deck_text(a.deck, slides), a.ignore, exact=bool(a.map))
     if not judged and not bad:
         raise ValueError("the source has no readable text (scanned or outlined), nothing was compared")
     return report("TEXT", judged, bad)
@@ -358,7 +363,7 @@ def main(argv=None):
     t.add_argument("--deck", required=True)
     t.add_argument("--pages")
     t.add_argument("--slides")
-    t.add_argument("--map", help="JSON from pdf_tables.py --map: compare only the converted tables")
+    t.add_argument("--map", help="JSON from pdf_tables.py --map: compare only the converted tables, in both directions")
     t.add_argument("--ignore", default="", help="characters to leave out, for example bullet marks")
     t.set_defaults(run=run_text)
     t = sub.add_parser("layout")

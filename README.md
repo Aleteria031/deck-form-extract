@@ -231,7 +231,8 @@ weight and alignment are kept. Only tables are converted; headings and body text
 
 ![A page with a merged-cell table on the left, the editable PowerPoint table on the right](docs/images/table_before_after.png)
 
-- `--map` records where each table came from, so the last command compares only the tables and not the page headings.
+- `--map` records where each table came from, so the last command compares only the tables, not the page headings,
+  and also reports characters that the slide has too many.
 - `--style` takes a [style file](#style-file). Only its fonts are used here.
 - Borders become a thin grid in one color. A gradient fill becomes its most common color.
 - A table without borders needs at least three columns, because two columns look the same as a list of terms.
@@ -315,7 +316,7 @@ Missing LibreOffice makes the rendering cases fail with an explanation.
 The table, parts and deck check tools have their own tests:
 
 ```bash
-python tests/selftest_tools.py        # no PowerPoint or LibreOffice needed, ends with SELFTEST cases=52 failed=0
+python tests/selftest_tools.py        # no PowerPoint or LibreOffice needed, ends with SELFTEST cases=53 failed=0
 python tests/selftest_powerpoint.py   # Windows with PowerPoint and Excel, ends with SELFTEST cases=7 failed=0
 ```
 
@@ -365,6 +366,9 @@ PyMuPDF is not part of this repository; pip installs it separately. It is dual-l
 license (see the [PyMuPDF license page](https://pymupdf.readthedocs.io/en/latest/about.html#license-and-copyright)).
 The MIT license of this repository does not change those terms. If you distribute a program that includes PyMuPDF, or offer one over a
 network, check whether the AGPL conditions fit your project or whether you need the commercial license. This is a pointer, not legal advice.
+
+`requirements.txt` stays on PyMuPDF 1.x. Version 2 changed how tables are found, and it also installs `pymupdf_layout` and
+`pymupdf4llm`, whose terms you would have to check as well.
 
 These scripts import PyMuPDF: `pdf_tables.py`, `deck_check.py text` when the source is a PDF, and all `faithful-*` commands.
 These work without it: template extraction, `survey_deck.py`, `deck_parts.py`, `deck_check.py layout`, `deck_check.py reopen`, and
