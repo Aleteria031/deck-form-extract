@@ -21,6 +21,14 @@ While harvesting, it also removes what would break or leak in a copied shape: sh
 
 Tools that build a template by deleting the slides keep only the masters and layouts (for example the [`extract-template` skill in pptx-skills](https://github.com/jiandong01/pptx-skills)). This one also keeps the body shapes as a palette and moves the design to a new slide size.
 
+The repository also has three smaller tools that work on their own:
+
+| Tool | What it does | Needs PowerPoint |
+|---|---|---|
+| [`pdf_tables.py`](#pdf-tables-to-powerpoint-tables) | Turns tables in a PDF into editable PowerPoint tables | no |
+| [`deck_parts.py`](#parts-library) | Builds a library of copy-ready parts from your own definitions, and checks it | only for `paste` and `chart` |
+| [`deck_check.py`](#deck-checks) | Finds missing characters, layout faults, and decks that do not survive an edit and a reopen | only for `reopen` |
+
 Terms used below: *chrome* is the fixed decoration on layouts and the master; a *full-bleed* shape spans the whole slide width; to *harvest* is to copy shapes out of a slide before it is deleted; an *EMU* is PowerPoint's length unit, 914400 EMU = 1 inch.
 
 ## Example
@@ -49,9 +57,23 @@ cd deck-form-extract
 python -m pip install -r requirements.txt
 ```
 
-The Python dependencies are python-pptx, lxml, Pillow, PyMuPDF and NumPy.
+The Python dependencies are python-pptx, lxml, Pillow, PyMuPDF, NumPy and openpyxl.
+PyMuPDF has its own license terms, see [PyMuPDF license](#pymupdf-license).
 Install **LibreOffice with Impress** separately for the faithful example, fresh renders and full self-test.
 Put `soffice` on PATH. On Windows the tools also check the standard LibreOffice installation under Program Files.
+
+### Windows and PowerPoint
+
+Three commands drive Microsoft PowerPoint itself: `deck_check.py reopen`, `deck_parts.py paste` and `deck_parts.py chart`.
+They need Windows, a desktop installation of PowerPoint (and Excel for `chart`), a signed-in desktop session, and pywin32:
+
+```bash
+python -m pip install -r requirements-powerpoint.txt
+```
+
+They open temporary copies, never your files, and close only what they opened. `paste` replaces the clipboard.
+Run one at a time and do not use PowerPoint meanwhile. Without these programs the commands exit 2 with the reason.
+Everything else in the repository runs without PowerPoint.
 
 ## Quick start
 
@@ -195,6 +217,89 @@ The visual metric uses a fixed **960 × 540** canvas. PDF paths cannot recover a
 table structure or editable text from outlined letters. Outlines can appear as ordinary shapes. Supply
 content in the PPTX and inspect the rendered slides, especially near clipping paths and blended fills.
 
+## PDF tables to PowerPoint tables
+
+```bash
+python examples/tables/make_sample_pdf.py examples/out/tables.pdf
+python scripts/pdf_tables.py examples/out/tables.pdf --pages 1-3 --out examples/out/tables.pptx --map examples/out/tables.json
+python scripts/deck_check.py text --source examples/out/tables.pdf --deck examples/out/tables.pptx --map examples/out/tables.json
+```
+
+The example PDF holds invented library figures in a ruled table, a table with merged cells, and a table without borders.
+Each page becomes one 960 x 540 pt slide with the table in the same place. Cell text, merged ranges, fills, text size, color,
+weight and alignment are kept. Only tables are converted; headings and body text around them stay behind.
+
+![A page with a merged-cell table on the left, the editable PowerPoint table on the right](docs/images/table_before_after.png)
+
+- `--map` records where each table came from, so the last command compares only the tables and not the page headings.
+- `--style` takes a [style file](#style-file). Only its fonts are used here.
+- Borders become a thin grid in one color. A gradient fill becomes its most common color.
+- A table without borders needs at least three columns, because two columns look the same as a list of terms.
+- The tool prints a note for cells without borders, for table grids without readable text (scans, outlined letters), and for
+  empty cells that show a drawing. It does not recognise characters in images. Compare those pages by eye.
+
+## Parts library
+
+A parts library is a deck with one reusable part per slide: a table, a chart, a process row. Each part is one named group
+(or one table), so a click, copy and paste moves it into another deck. All parts stay editable.
+
+```bash
+python scripts/deck_parts.py build examples/parts/sample_parts.py examples/out/parts.pptx --style examples/parts/style.json
+python scripts/deck_parts.py check examples/out/parts.pptx --style examples/parts/style.json
+```
+
+![Six of the seven example parts: table, two charts, comparison, process and list](docs/images/parts_library.png)
+
+Parts are short Python functions in a file you pass to `build`. The file runs as code, so only use files you trust.
+Copy [`examples/parts/sample_parts.py`](examples/parts/sample_parts.py) and change it; the drawing methods and the text markup
+are described at the top of [`scripts/parts_kit.py`](scripts/parts_kit.py).
+
+`check` reports slides without exactly one named part, duplicate names, pictures, text boxes that do not wrap, lines that lost
+their shapes, chart sheets that differ from the drawn values, totals that differ from their formula, and the layout faults listed
+under [Deck checks](#deck-checks). Two more commands use PowerPoint:
+
+```bash
+python scripts/deck_parts.py paste examples/out/parts.pptx your_deck.pptx
+python scripts/deck_parts.py chart examples/out/parts.pptx
+```
+
+`paste` copies every part into a temporary copy of your deck and checks its size and text fit there. `chart` edits the first value of
+each chart sheet and checks that the chart and its totals follow.
+
+### Style file
+
+Colors and fonts are not written in the code. Every key is optional, unknown keys are rejected, and
+[`examples/parts/style.json`](examples/parts/style.json) shows all of them.
+
+| Key | Meaning |
+|---|---|
+| `colors` | Six hex digits per role: `primary`, `primary_dark`, `secondary`, `text`, `muted`, `line`, `surface`, `white`, `highlight_on_dark` |
+| `fonts` | `latin` and `east_asian` font names. They must be installed where the deck is opened |
+| `font_files` | `regular` and `bold` font file paths, relative to the style file, used to estimate text width. Without them the estimate uses a built-in font |
+| `language` | Proofing language of the text, for example `en-US` |
+
+![The same part with two style files](docs/images/parts_restyled.png)
+
+## Deck checks
+
+`deck_check.py` works on any .pptx file. Each command exits 0 without defects, 1 with defects, and 2 on invalid input or an error.
+
+```bash
+python scripts/deck_check.py text --source source.pdf --deck result.pptx
+python scripts/deck_check.py layout result.pptx
+python scripts/deck_check.py reopen result.pptx
+```
+
+- `text` counts the characters of a source PDF or PPTX and lists those missing in the deck, plus characters that show as empty boxes.
+  Pages and slides are compared one to one when their numbers match; choose them with `--pages` and `--slides`. Use `--ignore` for marks
+  such as typed bullets. Reordered characters give a note only. Text inside pictures or drawn as outlines cannot be read; a source with no
+  readable text at all exits 2. Numbers in charts are not compared.
+- `layout` finds shapes and text outside the slide, overlapping text, and straight lines crossing text. Text size is an estimate.
+  Rotated text and text that inherits its size are counted as not measured. Table cells, chart contents and bent lines are not checked.
+- `reopen` changes one text in a copy with PowerPoint, saves it, opens it again, and compares slides, shapes and the edit.
+
+None of these replaces looking at every slide.
+
 ## Self-test
 
 ```bash
@@ -206,6 +311,15 @@ original template workflow, including geometry, harvested shapes, text replaceme
 custom labels, document properties and source preservation. The remaining cases cover the four faithful
 commands, profile validation, the normal control, three defects, renderer cleanup and the report.
 Missing LibreOffice makes the rendering cases fail with an explanation.
+
+The table, parts and deck check tools have their own tests:
+
+```bash
+python tests/selftest_tools.py        # no PowerPoint or LibreOffice needed, ends with SELFTEST cases=51 failed=0
+python tests/selftest_powerpoint.py   # Windows with PowerPoint and Excel, ends with SELFTEST cases=7 failed=0
+```
+
+Both show that good input passes and that each deliberate defect is caught.
 
 The engine's own checks can be run on any output:
 
@@ -232,6 +346,7 @@ Reported, or refused by PowerPoint:
 
 Not supported:
 
+- **Rebuilding whole PDF pages as slides.** `pdf_tables.py` converts tables only.
 - **PDF-only template extraction.** The palette workflow needs native PowerPoint layouts and shape
   names. The faithful workflow uses a PDF as a visual reference alongside a PPTX. It cannot infer master
   slides, original photos, table semantics or the wording of outlined text.
@@ -242,4 +357,20 @@ This tool is provided as is, without warranty (see [LICENSE](LICENSE)). Real dec
 
 ## License
 
-MIT, see [LICENSE](LICENSE).
+The code in this repository is MIT, see [LICENSE](LICENSE).
+
+### PyMuPDF license
+
+PyMuPDF is not part of this repository; pip installs it separately. It is dual-licensed by Artifex: GNU AGPL 3.0, or a commercial
+license (see the [PyMuPDF license page](https://pymupdf.readthedocs.io/en/latest/about.html#license-and-copyright)).
+The MIT license of this repository does not change those terms. If you distribute a program that includes PyMuPDF, or offer one over a
+network, check whether the AGPL conditions fit your project or whether you need the commercial license. This is a pointer, not legal advice.
+
+These scripts import PyMuPDF: `pdf_tables.py`, `deck_check.py text` when the source is a PDF, and all `faithful-*` commands.
+These work without it: template extraction, `survey_deck.py`, `deck_parts.py`, `deck_check.py layout`, `deck_check.py reopen`, and
+`deck_check.py text` with a PPTX source. To avoid it, install the other packages from `requirements.txt` by name.
+
+### Credit
+
+The layout check was written for this repository after studying the diagram verifier of
+[ppt-master](https://github.com/hugohe3/ppt-master) (MIT).

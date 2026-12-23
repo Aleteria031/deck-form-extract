@@ -1,6 +1,6 @@
 ---
 name: deck-form-extract
-description: 'Turn an existing .pptx into a reusable template that keeps only the design: layouts, master chrome and body shapes harvested onto palette slides, optionally moved from 4:3 to 16:9. Triggers: "extract the template from this deck", "keep the design, drop the content", "make this deck widescreen", "pull the layouts out of this PPT". Not for writing a new deck or reviewing slide content.'
+description: 'Turn an existing .pptx into a reusable template that keeps only the design: layouts, master chrome and body shapes harvested onto palette slides, optionally moved from 4:3 to 16:9. Triggers: "extract the template from this deck", "keep the design, drop the content", "make this deck widescreen", "pull the layouts out of this PPT". Also converts PDF tables to PowerPoint tables, builds copy-ready parts libraries, and checks decks for missing text, layout faults and reopening. Not for writing a new deck or reviewing slide content.'
 ---
 
 # deck-form-extract: keep a deck's design, drop its content
@@ -39,7 +39,15 @@ For an editable PPTX with a matching PDF, follow the
 `faithful-check` and `faithful-report` in sequence. The visual check uses a 960 × 540 canvas and
 requires LibreOffice for a fresh render.
 
-## 5. Not covered
+## 5. Single tools
+
+- Tables in a PDF: `python scripts/pdf_tables.py source.pdf --pages 1,3 --out tables.pptx --map tables.json`, then
+  `python scripts/deck_check.py text --source source.pdf --deck tables.pptx --map tables.json`. Read the printed notes; they name the cells to compare by eye.
+- A library of copy-ready parts: write a parts file like `examples/parts/sample_parts.py`, then `deck_parts.py build` and `deck_parts.py check`.
+  Colors and fonts belong in the style JSON, not in the parts file.
+- Any deck: `deck_check.py layout`, and `deck_check.py reopen` on Windows with PowerPoint.
+
+## 6. Not covered
 
 - PDF-only recovery of a PowerPoint master, photos, editable text from outlines or table semantics.
 - Height changes: vertical coordinates are not adjusted; the engine warns.
